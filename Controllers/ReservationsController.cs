@@ -1,3 +1,4 @@
+using ConsoleApp5.Dtos;
 using ConsoleApp5.Models;
 using Microsoft.AspNetCore.Mvc;
 
@@ -38,48 +39,51 @@ public class ReservationsController : ControllerBase
 
     // POST /api/reservations
     [HttpPost]
-    public IActionResult Create([FromBody] Reservation reservation)
+    public IActionResult Create([FromBody] CreateReservationDto dto)
     {
-        var room = DataStore.Rooms.FirstOrDefault(r => r.Id == reservation.RoomId);
+        var room = DataStore.Rooms.FirstOrDefault(r => r.Id == dto.RoomId);
         if (room is null)
-            return NotFound(new { message = $"Room with id {reservation.RoomId} does not exist." });
+            return NotFound(new { message = $"Room with id {dto.RoomId} does not exist." });
 
         if (!room.IsActive)
             return Conflict(new { message = "Cannot create a reservation for an inactive room." });
 
-        if (HasOverlap(reservation))
-            return Conflict(new { message = "The reservation overlaps with an existing reservation for the same room on the same day." });
+        var candidate = MapToReservation(dto, id: 0);
 
-        reservation.Id = DataStore.NextReservationId();
-        DataStore.Reservations.Add(reservation);
-        return CreatedAtAction(nameof(GetById), new { id = reservation.Id }, reservation);
+        if (HasOverlap(candidate))
+            return Conflict(new { message = "The reservation overlaps with an existing one for the same room on the same day." });
+
+        candidate.Id = DataStore.NextReservationId();
+        DataStore.Reservations.Add(candidate);
+        return CreatedAtAction(nameof(GetById), new { id = candidate.Id }, candidate);
     }
 
     // PUT /api/reservations/{id}
     [HttpPut("{id:int}")]
-    public IActionResult Update(int id, [FromBody] Reservation updated)
+    public IActionResult Update(int id, [FromBody] UpdateReservationDto dto)
     {
         var existing = DataStore.Reservations.FirstOrDefault(r => r.Id == id);
         if (existing is null) return NotFound();
 
-        var room = DataStore.Rooms.FirstOrDefault(r => r.Id == updated.RoomId);
+        var room = DataStore.Rooms.FirstOrDefault(r => r.Id == dto.RoomId);
         if (room is null)
-            return NotFound(new { message = $"Room with id {updated.RoomId} does not exist." });
+            return NotFound(new { message = $"Room with id {dto.RoomId} does not exist." });
 
         if (!room.IsActive)
             return Conflict(new { message = "Cannot assign reservation to an inactive room." });
 
-        // Overlap check excluding this reservation itself
-        if (HasOverlap(updated, excludeId: id))
-            return Conflict(new { message = "The reservation overlaps with an existing reservation for the same room on the same day." });
+        var candidate = MapToReservation(dto, id);
 
-        existing.RoomId        = updated.RoomId;
-        existing.OrganizerName = updated.OrganizerName;
-        existing.Topic         = updated.Topic;
-        existing.Date          = updated.Date;
-        existing.StartTime     = updated.StartTime;
-        existing.EndTime       = updated.EndTime;
-        existing.Status        = updated.Status;
+        if (HasOverlap(candidate, excludeId: id))
+            return Conflict(new { message = "The reservation overlaps with an existing one for the same room on the same day." });
+
+        existing.RoomId        = dto.RoomId;
+        existing.OrganizerName = dto.OrganizerName;
+        existing.Topic         = dto.Topic;
+        existing.Date          = dto.Date;
+        existing.StartTime     = dto.StartTime;
+        existing.EndTime       = dto.EndTime;
+        existing.Status        = dto.Status;
 
         return Ok(existing);
     }
@@ -94,6 +98,32 @@ public class ReservationsController : ControllerBase
         DataStore.Reservations.Remove(reservation);
         return NoContent();
     }
+
+    private static Reservation MapToReservation(CreateReservationDto dto, int id) =>
+        new()
+        {
+            Id            = id,
+            RoomId        = dto.RoomId,
+            OrganizerName = dto.OrganizerName,
+            Topic         = dto.Topic,
+            Date          = dto.Date,
+            StartTime     = dto.StartTime,
+            EndTime       = dto.EndTime,
+            Status        = dto.Status,
+        };
+
+    private static Reservation MapToReservation(UpdateReservationDto dto, int id) =>
+        new()
+        {
+            Id            = id,
+            RoomId        = dto.RoomId,
+            OrganizerName = dto.OrganizerName,
+            Topic         = dto.Topic,
+            Date          = dto.Date,
+            StartTime     = dto.StartTime,
+            EndTime       = dto.EndTime,
+            Status        = dto.Status,
+        };
 
     private static bool HasOverlap(Reservation candidate, int excludeId = -1) =>
         DataStore.Reservations.Any(r =>

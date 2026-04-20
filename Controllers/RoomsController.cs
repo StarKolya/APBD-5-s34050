@@ -1,3 +1,4 @@
+using ConsoleApp5.Dtos;
 using ConsoleApp5.Models;
 using Microsoft.AspNetCore.Mvc;
 
@@ -49,26 +50,36 @@ public class RoomsController : ControllerBase
 
     // POST /api/rooms
     [HttpPost]
-    public IActionResult Create([FromBody] Room room)
+    public IActionResult Create([FromBody] CreateRoomDto dto)
     {
-        room.Id = DataStore.NextRoomId();
+        var room = new Room
+        {
+            Id            = DataStore.NextRoomId(),
+            Name          = dto.Name,
+            BuildingCode  = dto.BuildingCode,
+            Floor         = dto.Floor,
+            Capacity      = dto.Capacity,
+            HasProjector  = dto.HasProjector,
+            IsActive      = dto.IsActive,
+        };
+
         DataStore.Rooms.Add(room);
         return CreatedAtAction(nameof(GetById), new { id = room.Id }, room);
     }
 
     // PUT /api/rooms/{id}
     [HttpPut("{id:int}")]
-    public IActionResult Update(int id, [FromBody] Room updated)
+    public IActionResult Update(int id, [FromBody] UpdateRoomDto dto)
     {
         var existing = DataStore.Rooms.FirstOrDefault(r => r.Id == id);
         if (existing is null) return NotFound();
 
-        existing.Name         = updated.Name;
-        existing.BuildingCode = updated.BuildingCode;
-        existing.Floor        = updated.Floor;
-        existing.Capacity     = updated.Capacity;
-        existing.HasProjector = updated.HasProjector;
-        existing.IsActive     = updated.IsActive;
+        existing.Name         = dto.Name;
+        existing.BuildingCode = dto.BuildingCode;
+        existing.Floor        = dto.Floor;
+        existing.Capacity     = dto.Capacity;
+        existing.HasProjector = dto.HasProjector;
+        existing.IsActive     = dto.IsActive;
 
         return Ok(existing);
     }
